@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kindled Court — outlast four Wardens, draft cards and relics</title>
+<title>Verdict Court — see the Warden's next move, answer it</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,10 +12,14 @@
 <!-- Title screen -->
 <section id="title-screen" class="screen">
   <div class="title-suits"><span class="ts-ember">◆</span><span class="ts-tide">●</span><span class="ts-thorn">▲</span><span class="ts-star">★</span></div>
-  <h1 id="game-title">KINDLED COURT</h1>
-  <p class="tagline">A card campaign: outlast four Wardens. Read each intent, chain Momentum, and after every duel draft a card <b>and</b> a relic that answer the next Warden.</p>
-  <p class="counts-line">4 Wardens · 32 cards · 9 relics · enrage phases · seeded runs</p>
-  <div id="campaign-ladder" aria-label="The four Wardens"></div>
+  <h1 id="game-title">VERDICT COURT</h1>
+  <p class="tagline">See the Warden's next move — in exact numbers — then answer it. Three Wardens, one deck you draft as you climb.</p>
+  <div class="howto-strip">
+    <span><b>1 · Read</b> the intent banner: the Warden's next card and damage, face-up.</span>
+    <span><b>2 · Answer</b> it: Guard the named hit, heal through Burn, chain same-suit Momentum.</span>
+    <span><b>3 · Draft</b> 1 of 3 after each duel won — pick the suit that counters the next Warden.</span>
+  </div>
+  <div id="campaign-ladder" aria-label="The three Wardens"></div>
   <div class="title-cards" aria-hidden="true">
     <div class="mini-card suit-ember"><b>◆</b>Kindle Spark<span>1</span></div>
     <div class="mini-card suit-tide"><b>●</b>Deep Current<span>2</span></div>
@@ -25,22 +29,28 @@
   <button id="start-button" class="big-button">Begin the Climb</button>
   <button id="howto-button" class="ghost-button">How to play</button>
   <div id="howto" class="howto hidden">
-    <p><b>Goal:</b> beat all four Wardens in a row. Win a duel and you draft 1 card of 3 into your deck, then 1 relic of 3 onto your shelf; lose once and the run ends.</p>
-    <p><b>Relics</b> are permanent powers for the rest of the climb — starting Shield, a bigger opening hand, hotter Burn, even a Second Wind that refuses one death per duel. Nine exist; a winning run holds three, so every climb builds differently.</p>
+    <p><b>Goal:</b> beat all three Wardens in a row. Win a duel and you draft 1 card of 3 into your deck; lose once and the run ends.</p>
     <p><b>Each turn</b> you get energy (3, growing +1 per turn to 6) and draw up to 5 cards. Click a glowing card to play it, or press <b>1–5</b> to select, <b>Enter</b> to play, <b>E</b> to end turn.</p>
     <p><b>Momentum:</b> play a card of the same suit as your previous card this turn to gain Momentum — your damage grows by that much, and at 3 Momentum you draw a card. Plan suit lines, don't just spend energy.</p>
     <p><b>◆ Ember</b> burns over time — Burn scorches past Shield — and hits harder on a Kindled foe. <b>● Tide</b> draws cards and makes your next card cheaper. <b>▲ Thorn</b> builds Shield and Thorns, and Thorn Nova spends Shield as damage. <b>★ Star</b> heals, pierces Shield and cleanses Burn.</p>
-    <p><b>Read the intent:</b> the Warden announces its next move above its hand. Shield up against an attack, burst before a heal, race the burn. At half life each Warden <b>ENRAGES</b> and hits 1 harder — finish it fast or heal through.</p>
-    <p><b>Draft counters:</b> Star answers the Candle Warden's fire, Thorn outlasts the Tide Warden, Ember burn answers the Thorn Warden's walls — and ticking Burn outpaces the Ash Regent's healing. One of your three card offers is always a rare court card.</p>
+    <p><b>Read the intent:</b> the banner names the Warden's next card and its exact damage, and what your Shield will soak. Shield up against an attack, burst before a heal, race the burn. At half life each Warden <b>ENRAGES</b> and hits 1 harder — finish it fast or heal through.</p>
+    <p><b>Decrees:</b> before every Warden turn the Court announces one ruling — Shatter cracks your Shield, Swift Court feeds the Warden energy, Kindle Tax stokes Burn, Tithe mends the Warden, Mercy softens its blows. Every Decree is face-up for your whole turn, with its answer printed beside it.</p>
+    <p><b>Draft counters:</b> Star answers the Candle Warden's fire, Thorn outlasts the Tide Warden, Ember burn answers the Thorn Warden's walls. One of your three offers is always a rare court card.</p>
   </div>
 </section>
 
 <!-- The table -->
 <main id="table" class="hidden">
   <header id="table-head">
-    <span id="turn-label">Duel 1 of 4 · Turn 1</span>
-    <span id="intent-box"><span id="intent-icon">⚔</span> <span id="intent-label">Warden intent</span> — <span id="intent-hint"></span></span>
+    <span id="turn-label">Duel 1 of 3 · Turn 1</span>
+    <span id="decree-chip"></span>
   </header>
+
+  <div id="intent-banner" class="intent-banner intent-attack">
+    <span id="intent-icon">⚔</span>
+    <span class="intent-main"><span id="intent-label">Will attack</span><span id="intent-detail"></span></span>
+    <span id="intent-hint"></span>
+  </div>
 
   <section id="ai-panel" class="panel ai-panel">
     <div class="panel-head">
@@ -67,7 +77,6 @@
       <button id="end-turn">End Turn (E)</button>
     </div>
     <div class="status-row" id="player-status"></div>
-    <div class="relic-row" id="player-relics" aria-label="Your relics"></div>
     <div id="player-hand" class="hand player-hand"></div>
     <p class="keys-hint">Click a glowing card to play · chain same-suit cards for Momentum · keys 1–5 select · Enter plays · E ends turn</p>
   </section>
@@ -75,7 +84,7 @@
   <aside id="log" aria-label="Duel log"></aside>
 </main>
 
-<!-- Draft screen: duel won, pick one card of three -->
+<!-- Draft screen: duel won, pick one of three -->
 <section id="draft-screen" class="screen hidden">
   <div class="end-suit win-suit">◆</div>
   <h1 class="win-title">DUEL WON</h1>
@@ -84,29 +93,24 @@
   <p id="draft-next" class="tagline"></p>
 </section>
 
-<!-- Relic screen: second pick, one relic of three -->
-<section id="relic-screen" class="screen hidden">
-  <div class="end-suit win-suit">★</div>
-  <h1 class="win-title">CHOOSE A RELIC</h1>
-  <p id="relic-detail" class="end-detail"></p>
-  <div id="relic-offers"></div>
-  <p id="relic-next" class="tagline"></p>
-</section>
-
 <!-- Win screen -->
 <section id="win-screen" class="screen hidden">
   <div class="end-suit win-suit">◆</div>
   <h1 class="win-title">COURT CONQUERED</h1>
-  <p class="tagline">All four Wardens bow. The court is yours.</p>
+  <p class="tagline">All three Wardens bow. The court is yours.</p>
   <p id="win-detail" class="end-detail"></p>
   <button id="rematch-win" class="big-button">Climb Again</button>
 </section>
 
-<!-- Loss screen -->
+<!-- Loss screen: the blow that ended the run, and its one answer -->
 <section id="loss-screen" class="screen hidden">
-  <div class="end-suit loss-suit">●</div>
+  <div class="end-suit loss-suit">⚖</div>
   <h1 class="loss-title">DEFEAT</h1>
-  <p class="tagline">The embers cool… this time.</p>
+  <p class="tagline">The court has ruled… this time.</p>
+  <div class="loss-cause-box">
+    <p id="loss-cause"></p>
+    <p id="loss-tip"></p>
+  </div>
   <p id="loss-detail" class="end-detail"></p>
   <button id="rematch-loss" class="big-button">Climb Again</button>
 </section>

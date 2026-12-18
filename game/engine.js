@@ -1,12 +1,13 @@
-// engine.js — Kindled Court duel rules and state, v3: turns, energy
-// growth, Burn that scorches past Shield, the Kindle mark, Momentum
-// suit chains, Thorns that bite attackers back, pierce damage, the
-// Warden's enraged second phase at half life, win/loss checks, and
-// the player's drafted relics (state.relics) bending each of those
-// rules in one named way. Pure logic, no DOM: the Warden AI and the
-// UI share this one source of truth.
+// engine.js — Verdict Court duel rules and state: turns, energy growth,
+// Burn that scorches past Shield, the Kindle mark, Momentum suit chains,
+// Thorns that bite attackers back, pierce damage, the Warden's enraged
+// second phase at half life, the Court's face-up Decrees, a record of the
+// hit that hurt the player most (so a defeat can name its cause), and
+// win/loss checks. Pure logic, no DOM: the Warden AI and the UI share
+// this one source of truth.
 
 import { buildShuffledDeck, cardDefById } from "./cards.js";
+import { rollDecree, shieldThatSoaks, decreeDamageAdjust } from "./decrees.js";
 
 export const STARTING_LIFE = 20;
 export const STARTING_ENERGY = 3;
@@ -34,7 +35,6 @@ function makeDuelist(name, rng, opts = {}) {
     kindled: false,
     thorns: 0,
     momentum: 0,
-    momentumCap: opts.momentumCap || 3,
     lastSuit: null,
     maxEnergy: STARTING_ENERGY,
     energyCap: opts.energyCap || MAX_ENERGY_CAP,
@@ -47,22 +47,14 @@ function makeDuelist(name, rng, opts = {}) {
   };
 }
 
-// opts: { playerDeckIds, playerLife, relics, warden: { name, life, deckIds } }
-// — a campaign duel hands the player their drafted deck and relic shelf,
-// and the Warden its own suit-biased deck.
+// opts: { playerDeckIds, warden: { name, life, deckIds } } — a campaign duel
+// hands the player their drafted deck and the Warden its own suit-biased one.
 export function createGame(seed, opts = {}) {
   const rng = makeSeededRng(seed);
   const warden = opts.warden || { name: "Candle Warden", life: STARTING_LIFE };
-  const relics = opts.relics || [];
   const state = {
     rng,
-    relics,
-    secondWindUsed: false,
-    player: makeDuelist("You", rng, {
-      deckIds: opts.playerDeckIds,
-      life: opts.playerLife,
-      momentumCap: relics.includes("momentum-band") ? 4 : 3,
-    }),
+    player: makeDuelist("You", rng, { deckIds: opts.playerDeckIds, life: opts.playerLife }),
     ai: makeDuelist(warden.name, rng, { life: warden.life, deckIds: warden.deckIds, energyCap: 5 }),
     active: "player",
     turnNumber: 1,
@@ -70,22 +62,20 @@ export function createGame(seed, opts = {}) {
     winner: null,
     wardenPhase: 1,
     log: [],
+    // The Decree governing the Warden's coming turn, rolled face-up before
+    // the player's turn so it can be answered; activeDecree is the ruling
+    // in force during the Warden's current turn.
+    nextDecree: rollDecree(rng),
+    activeDecree: null,
+    // The last hit that took the player's life, and the last Burn tick:
+    // a defeat screen reads these to name exactly what killed you.
+    lastHitOnPlayer: null,
+    lastBurnTickOnPlayer: 0,
   };
-  // Relic openers: the shelf speaks before the first card is played.
-  if (relics.includes("thornwall-sigil")) state.player.shield = 4;
-  if (relics.includes("aegis-seed")) state.player.thorns = 1;
-  if (relics.includes("energy-siphon")) state.player.energy += 1;
   drawUpToHandSize(state, state.player);
-  if (relics.includes("tideglass-lens")) drawCards(state, state.player, 1);
   drawUpToHandSize(state, state.ai);
   logEvent(state, `The duel begins. Empty the ${warden.name}'s ${warden.life} life before yours runs out.`);
-  if (relics.length) logEvent(state, `Your relics stir: ${relics.length} court power${relics.length > 1 ? "s" : ""} at your side.`);
   return state;
-}
-
-// Does the player hold this relic? One place reads the shelf.
-export function hasRelic(state, relicId) {
-  return (state.relics || []).includes(relicId);
 }
 
 // At half life the Warden enrages: phase 2, its attacks hit 1 harder and
@@ -127,14 +117,35 @@ export function drawUpToHandSize(state, duelist) {
 }
 
 // Damage soaks into Shield first; only the overflow touches life. Pierce
-// damage skips Shield entirely. Thorns bite the attacker back (card damage
-// only, never Burn), and the bite can end the duel.
+// damage skips Shield entirely. The Shatter Decree cracks 2 points of the
+// player's Shield away against Warden attacks, and Mercy softens them by
+// 1 — both announced face-up before the Warden's turn, never a surprise.
+// Thorns bite the attacker back (card damage only, never Burn), and the
+// bite can end the duel. Every hit on the player is recorded, so a defeat
+// can name the blow that ended the run.
 export function dealDamage(state, target, amount, sourceLabel, opts = {}) {
   if (amount <= 0 || state.over) return { soaked: 0, lifeLost: 0, thornsDealt: 0 };
-  const soaked = opts.pierce ? 0 : Math.min(target.shield, amount);
+  const attackerIsWarden = opts.attacker === state.ai;
+  amount = Math.max(1, amount + decreeDamageAdjust(state.activeDecree, attackerIsWarden));
+  const shieldBefore = target.shield;
+  const soaks = opts.pierce ? 0 : shieldThatSoaks(state.activeDecree, target.shield, attackerIsWarden);
+  const soaked = Math.min(soaks, amount);
   target.shield -= soaked;
   const lifeLost = amount - soaked;
   target.life -= lifeLost;
+  if (target === state.player && lifeLost > 0) {
+    const guard = state.player.hand.map(cardDefById).find((d) => d && d.effect.shield);
+    state.lastHitOnPlayer = {
+      source: sourceLabel,
+      amount,
+      soaked,
+      lifeLost,
+      shieldBefore,
+      guardHeld: guard ? guard.name : null,
+      enraged: state.wardenPhase === 2,
+      decree: state.activeDecree ? state.activeDecree.name : null,
+    };
+  }
   logEvent(state, `${sourceLabel} hits ${target.name} for ${amount}${soaked ? ` (${soaked} soaked by Shield)` : ""}${opts.pierce && target.shield > 0 ? " (piercing past Shield)" : ""}.`);
   let thornsDealt = 0;
   const attacker = opts.attacker;
@@ -179,11 +190,10 @@ export function playCard(state, side, handIndex) {
   const e = def.effect;
   const summary = { def, side, cost, damage: 0, healed: 0, shieldGained: 0, drew: 0, burnApplied: 0, momentum: 0, phaseChanged: false };
   // Momentum: chaining a card of the same suit as your previous card this
-  // turn builds Momentum (max 3, or 4 under the Momentum Band). Damage
-  // cards deal +Momentum, and peaking draws a card and resets — hands
-  // reward planning a suit line.
+  // turn builds Momentum (max 3). Damage cards deal +Momentum, and reaching
+  // 3 draws a card and resets — hands reward planning a suit line.
   const chained = actor.lastSuit === def.suit;
-  actor.momentum = chained ? Math.min(actor.momentumCap, actor.momentum + 1) : 0;
+  actor.momentum = chained ? Math.min(3, actor.momentum + 1) : 0;
   actor.lastSuit = def.suit;
   summary.momentum = actor.momentum;
   logEvent(state, `${actor.name} plays ${def.name} (${cost} energy)${actor.momentum > 0 ? ` — Momentum ${actor.momentum}!` : ""}.`);
@@ -196,9 +206,7 @@ export function playCard(state, side, handIndex) {
   }
   if (e.damage) {
     let dmg = e.damage + actor.momentum;
-    // the Kindle mark's standing bonus — the Kindle Crown raises the
-    // player's to +3; the Warden's stays +2.
-    if (def.suit === "ember" && foe.kindled) dmg += (side === "player" && hasRelic(state, "kindle-crown")) ? 3 : 2;
+    if (def.suit === "ember" && foe.kindled) dmg += 2; // the Kindle mark's standing bonus
     if (e.bonusIfKindled && foe.kindled) dmg += e.bonusIfKindled;
     if (e.bonusIfShielded && actor.shield > 0) dmg += e.bonusIfShielded;
     if (side === "ai" && state.wardenPhase === 2) dmg += 1; // enraged Warden hits harder
@@ -206,7 +214,7 @@ export function playCard(state, side, handIndex) {
     dealDamage(state, foe, dmg, def.name, { pierce: !!e.pierce, attacker: actor });
     if (e.consumeKindle && foe.kindled) { foe.kindled = false; logEvent(state, "The Kindle mark flares out."); }
   }
-  if (actor.momentum >= actor.momentumCap && !state.over) {
+  if (actor.momentum >= 3 && !state.over) {
     actor.momentum = 0;
     drawCards(state, actor, 1);
     logEvent(state, `${actor.name}'s Momentum peaks — draw 1!`);
@@ -214,13 +222,7 @@ export function playCard(state, side, handIndex) {
   }
   if (e.thorns && !state.over) { actor.thorns += e.thorns; logEvent(state, `${actor.name} grows Thorns ${e.thorns} (now ${actor.thorns}) — attackers take it back.`); }
   if (e.kindle && !state.over) { foe.kindled = true; logEvent(state, `${foe.name} is Kindled — Ember cards deal +2 to them.`); }
-  if (e.burn && !state.over) {
-    // The Emberheart Charm feeds the player's fire: +1 stack on every
-    // Burn the player applies. The Warden's Burn is never charmed.
-    const stacks = e.burn + ((side === "player" && hasRelic(state, "emberheart-charm")) ? 1 : 0);
-    foe.burn += stacks; summary.burnApplied = stacks;
-    logEvent(state, `${foe.name} gains Burn ${stacks} (now ${foe.burn}).`);
-  }
+  if (e.burn && !state.over) { foe.burn += e.burn; summary.burnApplied = e.burn; logEvent(state, `${foe.name} gains Burn ${e.burn} (now ${foe.burn}).`); }
   if (e.shield) { actor.shield += e.shield; summary.shieldGained = e.shield; logEvent(state, `${actor.name} gains ${e.shield} Shield (now ${actor.shield}).`); }
   if (e.heal) summary.healed = healDuelist(state, actor, e.heal);
   if (e.cleanse && actor.burn > 0) { actor.burn = 0; logEvent(state, `${actor.name}'s Burn is cleansed.`); }
@@ -232,7 +234,10 @@ export function playCard(state, side, handIndex) {
 
 // Start-of-turn upkeep: Burn ticks straight past Shield (that is what makes
 // Ember the answer to a shielded Warden), energy refills and grows, the
-// Momentum chain resets, and the hand refills.
+// Momentum chain resets, and the hand refills. The Warden's turn opens by
+// enacting the Decree that was face-up during the player's turn — Swift
+// Court grants its energy, Tithe its heal — and the Kindle Tax adds 1 to
+// the player's next Burn tick, exactly as announced.
 export function beginTurn(state, side) {
   const duelist = state[side];
   state.active = side;
@@ -242,13 +247,24 @@ export function beginTurn(state, side) {
   duelist.discount = 0;
   duelist.momentum = 0;
   duelist.lastSuit = null;
+  if (side === "ai") {
+    state.activeDecree = state.nextDecree;
+    if (state.activeDecree) {
+      logEvent(state, `Decree enacted: ${state.activeDecree.name} — ${state.activeDecree.text}`);
+      if (state.activeDecree.id === "swift") duelist.energy += 1;
+      if (state.activeDecree.id === "tithe") healDuelist(state, duelist, 1);
+    }
+  }
   let burnTick = 0;
   if (duelist.burn > 0 && !state.over) {
     burnTick = duelist.burn;
+    if (side === "player" && state.activeDecree && state.activeDecree.id === "kindle-tax") burnTick += 1;
     duelist.burn = Math.max(0, duelist.burn - 1);
     logEvent(state, `Burn scorches ${duelist.name} for ${burnTick}, past any Shield.`);
     duelist.life -= burnTick;
+    if (side === "player") state.lastBurnTickOnPlayer = burnTick;
     checkForWinner(state);
+    if (side === "player" && state.over && state.winner === "ai") state.diedToBurn = true;
     updateWardenPhase(state);
   }
   if (!state.over) drawUpToHandSize(state, duelist);
@@ -258,21 +274,48 @@ export function beginTurn(state, side) {
 export function endTurn(state) {
   if (state.over) return;
   const next = state.active === "player" ? "ai" : "player";
-  if (next === "player") state.turnNumber += 1;
+  if (next === "player") {
+    state.turnNumber += 1;
+    // The Warden's turn is done: roll the next Decree face-up now, so the
+    // player plans the whole coming turn against a known ruling.
+    state.nextDecree = rollDecree(state.rng);
+    logEvent(state, `Next Decree announced: ${state.nextDecree.name} — ${state.nextDecree.text}`);
+  }
   beginTurn(state, next);
+}
+
+// Names the cause of a defeat from the recorded final hit: the blow, how
+// much Shield soaked, whether a Guard sat unplayed, and one short tip
+// that answers that exact mistake. A loss screen shows this, nothing else.
+export function describeLossCause(state) {
+  const hit = state.lastHitOnPlayer;
+  if (state.diedToBurn) {
+    return {
+      cause: `Burn finished you: ${state.lastBurnTickOnPlayer} damage scorched straight past your Shield at turn start.`,
+      tip: "Tip: Burn ignores Shield — cleanse it with a Star card, or race the Warden down first.",
+    };
+  }
+  if (!hit) {
+    return {
+      cause: `The ${state.ai.name} outlasted you.`,
+      tip: "Tip: read the intent banner every turn — it names the Warden's next move and its size.",
+    };
+  }
+  const parts = [`The killing blow: ${hit.source} hit for ${hit.amount}`];
+  if (hit.soaked > 0) parts.push(`your Shield ${hit.shieldBefore} soaked ${hit.soaked}, ${hit.lifeLost} got through`);
+  else if (hit.shieldBefore > 0) parts.push(`your Shield ${hit.shieldBefore} soaked nothing under the ${hit.decree || "Decree"}, ${hit.lifeLost} got through`);
+  else parts.push(`you had no Shield up, all ${hit.lifeLost} landed`);
+  if (hit.guardHeld) parts.push(`and ${hit.guardHeld} sat unplayed in your hand`);
+  let tip;
+  if (hit.guardHeld) tip = `Tip: against an announced attack, spend ${hit.guardHeld} before ending your turn.`;
+  else if (hit.enraged) tip = "Tip: below half life the Warden hits 1 harder — finish it fast, or heal through the enrage.";
+  else if (hit.decree === "Shatter") tip = "Tip: under Shatter, Shield blocks 2 less — heal or race instead of shielding.";
+  else tip = "Tip: the intent banner names the incoming hit size — Guard or heal to cover exactly that much.";
+  return { cause: `${parts.join(", ")}.`, tip };
 }
 
 export function checkForWinner(state) {
   if (state.over) return;
-  // Second Wind: once per duel, lethal damage leaves the player at 5
-  // life instead of ending the run — but it cannot steal a mutual kill
-  // from a Warden already falling.
-  if (state.player.life <= 0 && state.ai.life > 0 && hasRelic(state, "second-wind") && !state.secondWindUsed) {
-    state.secondWindUsed = true;
-    state.player.life = 5;
-    logEvent(state, "Second Wind! The court's dawn catches you — you stand at 5 life.");
-    return;
-  }
   if (state.ai.life <= 0 && state.player.life <= 0) { state.over = true; state.winner = "draw"; }
   else if (state.ai.life <= 0) { state.over = true; state.winner = "player"; logEvent(state, `The ${state.ai.name} falls. You win the duel!`); }
   else if (state.player.life <= 0) { state.over = true; state.winner = "ai"; logEvent(state, `Your flame gutters out. The ${state.ai.name} wins.`); }
