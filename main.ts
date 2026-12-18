@@ -1,4 +1,4 @@
-// Kindled Court — make.fun "best card game" entry hand-in (Node 22, stdlib only).
+// Verdict Court — make.fun "best card game" entry hand-in (Node 22, stdlib only).
 // Copies game/ and screenshots/ beside this file into /output (or
 // MAKEFUN_OUTPUT_DIR outside the grader) and writes /output/dossier.json
 // with buildDossier from vendor/makefun-game.ts, exactly as the kit starter
@@ -48,4 +48,4 @@ function guardModes(dir: string): void {
 }
 guardModes(out);
 
-console.log('Kindled Court: game/, screenshots/ and dossier.json written to', out);
+console.log('Verdict Court: game/, screenshots/ and dossier.json written to', out);
