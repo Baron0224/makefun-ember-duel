@@ -9,7 +9,8 @@ export const SUITS = {
 };
 
 // effect fields the engine understands: damage, burn, kindle, shield, novaShield,
-// draw, energy, heal, discount, cleanse, bonusIfKindled, bonusIfShielded.
+// draw, energy, heal, discount, cleanse, bonusIfKindled, bonusIfShielded,
+// pierce (damage ignores Shield), thorns (attackers take that much back).
 export const CARD_DEFS = [
   // ---- Ember ◆ : burn-over-time and the Kindle mark ----
   { id: "kindle-spark", suit: "ember", name: "Kindle Spark", cost: 1, art: "✦", text: "Deal 2. Mark foe Kindled: your Ember cards deal +2 to them.", effect: { damage: 2, kindle: true } },
@@ -42,15 +43,42 @@ export const CARD_DEFS = [
   { id: "nova-bloom", suit: "star", name: "Nova Bloom", cost: 3, art: "❀", text: "Deal 3. Heal 5.", effect: { damage: 3, heal: 5 } },
   { id: "dawn-chorus", suit: "star", name: "Dawn Chorus", cost: 3, art: "☀", text: "Heal 6. Cleanse your Burn. Draw 1.", effect: { heal: 6, cleanse: true, draw: 1 } },
   { id: "starfall", suit: "star", name: "Starfall", cost: 4, art: "★", text: "Deal 8. The sky, delivered.", effect: { damage: 8 } },
+
+  // ---- Draft-only court cards: won between duels, one pick of three ----
+  { id: "phoenix-ledger", suit: "ember", name: "Phoenix Ledger", cost: 5, art: "♜", rare: true, text: "Deal 7. Apply Burn 2. If foe is Kindled, deal +3.", effect: { damage: 7, burn: 2, bonusIfKindled: 3 } },
+  { id: "leviathan-bell", suit: "tide", name: "Leviathan Bell", cost: 5, art: "♞", rare: true, text: "Draw 3. Gain 2 energy this turn. The deep answers.", effect: { draw: 3, energy: 2 } },
+  { id: "worldroot", suit: "thorn", name: "Worldroot", cost: 5, art: "♟", rare: true, text: "Gain 10 Shield. Gain Thorns 2: attackers take 2 back.", effect: { shield: 10, thorns: 2 } },
+  { id: "supernova-choir", suit: "star", name: "Supernova Choir", cost: 5, art: "✺", rare: true, text: "Deal 4. Heal 7. Every voice at once.", effect: { damage: 4, heal: 7 } },
+  { id: "needle-of-dawn", suit: "star", name: "Needle of Dawn", cost: 2, art: "➴", text: "Deal 3 ignoring Shield. Heal 1. Dawn slips past walls.", effect: { damage: 3, pierce: true, heal: 1 } },
+  { id: "briar-mirror", suit: "thorn", name: "Briar Mirror", cost: 2, art: "✣", text: "Gain 3 Shield. Gain Thorns 1: attackers take 1 back.", effect: { shield: 3, thorns: 1 } },
 ];
+
+// Cards a between-duel draft can offer: the four court rares, the two new
+// answers, and four proven finishers. One rare is always among the three.
+export const DRAFT_POOL = [
+  "phoenix-ledger", "leviathan-bell", "worldroot", "supernova-choir",
+  "needle-of-dawn", "briar-mirror", "starfall", "inferno-heart",
+  "elder-grove", "moonpool",
+];
+
+// Which suit answers which Warden suit, so a draft pick can counter the
+// next Warden: Star cleanses Ember's burn, Ember's burn scorches past
+// Thorn's shield, Thorn outlasts Tide's draw with shield and Nova.
+export const COUNTER_SUIT = { ember: "star", tide: "thorn", thorn: "ember" };
 
 export function cardDefById(id) {
   return CARD_DEFS.find((c) => c.id === id);
 }
 
-// A fresh 24-card deck: one of each card, shuffled with the supplied rng.
-export function buildShuffledDeck(rng) {
-  const deck = CARD_DEFS.map((c) => c.id);
+// The 24 base cards every duelist starts a run with (draft cards excluded).
+export function baseDeckIds() {
+  return CARD_DEFS.filter((c) => !DRAFT_POOL.includes(c.id) || ["starfall", "inferno-heart", "elder-grove", "moonpool"].includes(c.id)).map((c) => c.id);
+}
+
+// A shuffled deck from the given card ids (duplicates allowed: a Warden's
+// deck carries extra copies of its own suit's signature cards).
+export function buildShuffledDeck(rng, ids) {
+  const deck = (ids || baseDeckIds()).slice();
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
