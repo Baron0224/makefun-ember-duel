@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Duel — a 1v1 card battler</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="embers"></canvas>
+
+<!-- Title screen -->
+<section id="title-screen" class="screen">
+  <div class="title-suits"><span class="ts-ember">◆</span><span class="ts-tide">●</span><span class="ts-thorn">▲</span><span class="ts-star">★</span></div>
+  <h1 id="game-title">EMBER DUEL</h1>
+  <p class="tagline">A 1v1 card battler. Read the Warden's intent. Counter it. Burn the table down.</p>
+  <div class="title-cards" aria-hidden="true">
+    <div class="mini-card suit-ember"><b>◆</b>Kindle Spark<span>1</span></div>
+    <div class="mini-card suit-tide"><b>●</b>Deep Current<span>2</span></div>
+    <div class="mini-card suit-thorn"><b>▲</b>Thorn Nova<span>3</span></div>
+    <div class="mini-card suit-star"><b>★</b>Starfall<span>4</span></div>
+  </div>
+  <button id="start-button" class="big-button">Start Duel</button>
+  <button id="howto-button" class="ghost-button">How to play</button>
+  <div id="howto" class="howto hidden">
+    <p><b>Goal:</b> empty the Ember Warden's 20 life before yours runs out.</p>
+    <p><b>Each turn</b> you get energy (3, growing +1 per turn to 6) and draw up to 5 cards. Click a glowing card to play it, or press <b>1–5</b> to select, <b>Enter</b> to play, <b>E</b> to end turn.</p>
+    <p><b>◆ Ember</b> burns over time and hits harder on a Kindled foe. <b>● Tide</b> draws cards and makes your next card cheaper — chain it. <b>▲ Thorn</b> builds Shield, and Thorn Nova spends that Shield as damage. <b>★ Star</b> heals and cleanses Burn.</p>
+    <p><b>Read the intent:</b> the Warden announces its next move above its hand. Shield up against an attack, burst before a heal, race the burn. Every hand is a decision.</p>
+  </div>
+</section>
+
+<!-- The table -->
+<main id="table" class="hidden">
+  <header id="table-head">
+    <span id="turn-label">Turn 1</span>
+    <span id="intent-box"><span id="intent-icon">⚔</span> <span id="intent-label">Warden intent</span> — <span id="intent-hint"></span></span>
+  </header>
+
+  <section id="ai-panel" class="panel ai-panel">
+    <div class="panel-head">
+      <span class="duelist-name">🔥 Ember Warden</span>
+      <span class="life-wrap"><span class="life-num" id="ai-life">20</span><span class="life-bar"><span id="ai-life-bar"></span></span></span>
+      <span class="energy" id="ai-energy"></span>
+      <span class="deck-count">Deck <b id="ai-deck-count">19</b></span>
+    </div>
+    <div class="status-row" id="ai-status"></div>
+    <div id="ai-hand" class="hand ai-hand"></div>
+  </section>
+
+  <div id="play-stage"></div>
+  <div id="banner"></div>
+
+  <section id="player-panel" class="panel player-panel">
+    <div class="panel-head">
+      <span class="duelist-name">◆ You</span>
+      <span class="life-wrap"><span class="life-num" id="player-life">20</span><span class="life-bar"><span id="player-life-bar"></span></span></span>
+      <span class="energy" id="player-energy"></span>
+      <span class="deck-count">Deck <b id="player-deck-count">19</b></span>
+      <button id="end-turn">End Turn (E)</button>
+    </div>
+    <div class="status-row" id="player-status"></div>
+    <div id="player-hand" class="hand player-hand"></div>
+    <p class="keys-hint">Click a glowing card to play · keys 1–5 select · Enter plays · E ends turn</p>
+  </section>
+
+  <aside id="log" aria-label="Duel log"></aside>
+</main>
+
+<!-- Win screen -->
+<section id="win-screen" class="screen hidden">
+  <div class="end-suit win-suit">◆</div>
+  <h1 class="win-title">VICTORY</h1>
+  <p class="tagline">The Warden's flame is yours.</p>
+  <p id="win-detail" class="end-detail"></p>
+  <button id="rematch-win" class="big-button">Rematch</button>
+</section>
+
+<!-- Loss screen -->
+<section id="loss-screen" class="screen hidden">
+  <div class="end-suit loss-suit">●</div>
+  <h1 class="loss-title">DEFEAT</h1>
+  <p class="tagline">The embers cool… this time.</p>
+  <p id="loss-detail" class="end-detail"></p>
+  <button id="rematch-loss" class="big-button">Rematch</button>
+</section>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
