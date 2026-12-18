@@ -1,5 +1,7 @@
-// cards.js — the Ember Duel card set: four suits told apart by colour AND shape,
-// and the 24 original cards (6 per suit) with their costs and effects.
+// cards.js — the Kindled Court card set, v3: four suits told apart by
+// colour AND shape, 32 cards in all — the 24 base cards (6 per suit)
+// every duelist starts with, plus 8 draft-only court cards won between
+// duels, including the two v3 answers to the Ash Regent's mending.
 
 export const SUITS = {
   ember: { id: "ember", name: "Ember", shape: "◆", color: "#ff7a2f", dark: "#8a3405", blurb: "Burns over time; hits harder on a Kindled foe." },
@@ -51,20 +53,28 @@ export const CARD_DEFS = [
   { id: "supernova-choir", suit: "star", name: "Supernova Choir", cost: 5, art: "✺", rare: true, text: "Deal 4. Heal 7. Every voice at once.", effect: { damage: 4, heal: 7 } },
   { id: "needle-of-dawn", suit: "star", name: "Needle of Dawn", cost: 2, art: "➴", text: "Deal 3 ignoring Shield. Heal 1. Dawn slips past walls.", effect: { damage: 3, pierce: true, heal: 1 } },
   { id: "briar-mirror", suit: "thorn", name: "Briar Mirror", cost: 2, art: "✣", text: "Gain 3 Shield. Gain Thorns 1: attackers take 1 back.", effect: { shield: 3, thorns: 1 } },
+
+  // ---- v3 court cards: answers to the Ash Regent, whose healing
+  // outlasts plain burst. Burn keeps ticking while it mends; the
+  // Ashen Crown turns its own cleanse trick back on it. ----
+  { id: "cinder-serpent", suit: "ember", name: "Cinder Serpent", cost: 3, art: "♆", text: "Deal 3. Apply Burn 2. Mark foe Kindled: the serpent coils, then bites every turn.", effect: { damage: 3, burn: 2, kindle: true } },
+  { id: "ashen-crown", suit: "star", name: "Ashen Crown", cost: 4, art: "♕", rare: true, text: "Deal 5. Heal 3. Cleanse your Burn. A crown taken, not given.", effect: { damage: 5, heal: 3, cleanse: true } },
 ];
 
-// Cards a between-duel draft can offer: the four court rares, the two new
+// Cards a between-duel draft can offer: the five court rares, the
 // answers, and four proven finishers. One rare is always among the three.
 export const DRAFT_POOL = [
   "phoenix-ledger", "leviathan-bell", "worldroot", "supernova-choir",
+  "ashen-crown", "cinder-serpent",
   "needle-of-dawn", "briar-mirror", "starfall", "inferno-heart",
   "elder-grove", "moonpool",
 ];
 
 // Which suit answers which Warden suit, so a draft pick can counter the
 // next Warden: Star cleanses Ember's burn, Ember's burn scorches past
-// Thorn's shield, Thorn outlasts Tide's draw with shield and Nova.
-export const COUNTER_SUIT = { ember: "star", tide: "thorn", thorn: "ember" };
+// Thorn's shield, Thorn outlasts Tide's draw with shield and Nova, and
+// Ember's ticking Burn outpaces the Ash Regent's Star mending.
+export const COUNTER_SUIT = { ember: "star", tide: "thorn", thorn: "ember", star: "ember" };
 
 export function cardDefById(id) {
   return CARD_DEFS.find((c) => c.id === id);

@@ -138,3 +138,16 @@ body {
 .float-momentum { color: #ffb066; font-size: 24px; }
 
 @media (max-width: 900px) { .card { width: 140px; min-height: 200px; } .card-back { width: 84px; } #game-title { font-size: 52px; } }
+
+/* --- v3: counts line, relic shelf, relic draft plaques --- */
+.counts-line { letter-spacing: .12em; text-transform: uppercase; font-size: .8rem; opacity: .85; margin: .2rem 0 .6rem; }
+.relic-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; min-height: 1.6rem; margin: .3rem 0; }
+.relic-chip { border: 1px solid var(--suit, #888); color: #fff; background: color-mix(in srgb, var(--suit, #888) 28%, #14100c); border-radius: 999px; padding: .15rem .6rem; font-size: .78rem; }
+.relic-none { opacity: .6; font-size: .78rem; font-style: italic; }
+#relic-offers { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+.relic-card { width: 190px; min-height: 230px; border: 2px solid var(--suit); border-radius: 12px; background: linear-gradient(160deg, color-mix(in srgb, var(--suit) 24%, #191410), #100d0a 70%); padding: 1rem .8rem; cursor: pointer; text-align: center; box-shadow: 0 0 18px color-mix(in srgb, var(--suit) 35%, transparent); }
+.relic-card:hover { transform: translateY(-4px); }
+.relic-icon { font-size: 2.6rem; color: var(--suit); text-shadow: 0 0 14px var(--suit); }
+.relic-name { font-weight: 700; font-size: 1.05rem; margin: .4rem 0 .1rem; }
+.relic-suitline { font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+.relic-text { margin-top: .6rem; font-size: .9rem; line-height: 1.35; }
